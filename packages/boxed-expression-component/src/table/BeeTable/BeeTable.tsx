@@ -38,6 +38,7 @@ import {
   BeeTableSelectionContextProvider,
   SELECTION_MIN_ACTIVE_DEPTH,
   SelectionPart,
+  getSelectionIterationBoundaries,
   useBeeTableSelection,
   useBeeTableSelectionDispatch,
 } from "../../selection/BeeTableSelectionContext";
@@ -327,6 +328,69 @@ export function BeeTableInternal<R extends object>({
     [reactTableInstance.allColumns.length, reactTableInstance.headerGroups]
   );
 
+  const onPaste = useCallback(
+    (clipboardMatrix: string[][]) => {
+      if (!onCellUpdates || !selectionStart || !selectionEnd) {
+        return false;
+      }
+
+      const { startRow, endRow, startColumn, endColumn } = getSelectionIterationBoundaries({
+        active: selectionStart,
+        selectionStart,
+        selectionEnd,
+      });
+
+      if (startRow < 0 || startColumn <= 0) {
+        return false;
+      }
+
+      const clipboardColumnCount = clipboardMatrix[0]?.length ?? 0;
+      if (clipboardMatrix.length <= 0 || clipboardColumnCount <= 0) {
+        return false;
+      }
+
+      const pasteEndRow = Math.min(
+        reactTableInstance.rows.length - 1,
+        Math.max(endRow, startRow + clipboardMatrix.length - 1)
+      );
+      const pasteEndColumn = Math.min(
+        reactTableInstance.allColumns.length - 1,
+        Math.max(endColumn, startColumn + clipboardColumnCount - 1)
+      );
+
+      const cellUpdates: BeeTableCellUpdate<R>[] = [];
+      for (let r = startRow; r <= pasteEndRow; r++) {
+        const row = reactTableInstance.rows[r];
+        if (!row?.original) {
+          continue;
+        }
+
+        for (let c = startColumn; c <= pasteEndColumn; c++) {
+          const column = reactTableInstance.allColumns[c];
+          if (!column || column.isRowIndexColumn) {
+            continue;
+          }
+
+          cellUpdates.push({
+            value: clipboardMatrix[r - startRow]?.[c - startColumn] ?? "",
+            row: row.original,
+            rowIndex: r,
+            column,
+            columnIndex: c - 1,
+          });
+        }
+      }
+
+      if (cellUpdates.length <= 0) {
+        return false;
+      }
+
+      onCellUpdates(cellUpdates);
+      return true;
+    },
+    [onCellUpdates, reactTableInstance.allColumns, reactTableInstance.rows, selectionEnd, selectionStart]
+  );
+
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       // This prevents keyboard events, specially shortcuts, from being handled here because if a cell is being edited,
@@ -485,7 +549,7 @@ export function BeeTableInternal<R extends object>({
         if (!e.shiftKey && complementaryKey && e.key.toLowerCase() === "v") {
           e.stopPropagation();
           e.preventDefault();
-          paste();
+          paste({ onPaste });
         }
       }
       // SELECT ALL
@@ -530,6 +594,7 @@ export function BeeTableInternal<R extends object>({
       copy,
       cut,
       paste,
+      onPaste,
     ]
   );
 
@@ -683,6 +748,7 @@ export function BeeTableInternal<R extends object>({
         onColumnAdded={onColumnAdded2}
         onColumnDeleted={onColumnDeleted2}
         onRowReset={onRowReset}
+        onPaste={onPaste}
         isReadOnly={isReadOnly}
       />
     </div>

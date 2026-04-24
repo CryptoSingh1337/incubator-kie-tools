@@ -49,7 +49,6 @@ import {
   getBoxedExpressionPropertiesPanelComponent,
 } from "./BoxedExpressionPropertiesPanelComponents/getBoxedExpressionPropertiesPanelComponent";
 import { useDmnEditorStore, useDmnEditorStoreApi } from "../store/StoreContext";
-import { useExternalModels } from "../includedModels/DmnEditorDependenciesContext";
 import { drgElementToBoxedExpression } from "../boxedExpressions/BoxedExpressionScreen";
 import { IteratorVariableCell } from "./BoxedExpressionPropertiesPanelComponents/IteratorVariableCell";
 import { useSettings } from "../settings/DmnEditorSettingsContext";
@@ -59,10 +58,8 @@ import { useDmnEditorI18n } from "../i18n";
 export function BoxedExpressionPropertiesPanel() {
   const { i18n } = useDmnEditorI18n();
   const dmnEditorStoreApi = useDmnEditorStoreApi();
-  const thisDmnsNamespace = useDmnEditorStore((s) => s.dmn.model.definitions["@_namespace"]);
   const selectedObjectId = useDmnEditorStore((s) => s.boxedExpressionEditor.selectedObjectId);
   const activeDrgElementId = useDmnEditorStore((s) => s.boxedExpressionEditor.activeDrgElementId);
-  const { externalModelsByNamespace } = useExternalModels();
   const settings = useSettings();
 
   const shouldDisplayDecisionOrBkmProps = useMemo(
@@ -70,30 +67,28 @@ export function BoxedExpressionPropertiesPanel() {
     [activeDrgElementId, selectedObjectId]
   );
 
-  const node = useDmnEditorStore((s) =>
-    s
-      .computed(s)
-      .getDiagramData(externalModelsByNamespace)
-      .nodesById.get(buildXmlHref({ id: activeDrgElementId ?? "" }))
+  const activeDrgElement = useDmnEditorStore((s) =>
+    (s.dmn.model.definitions.drgElement ?? []).find((drgElement) => drgElement["@_id"] === activeDrgElementId)
   );
 
-  const isReadOnly =
-    settings.isReadOnly || (!!node?.data.dmnObjectNamespace && node.data.dmnObjectNamespace !== thisDmnsNamespace);
+  const nodeId = useMemo(
+    () => (activeDrgElementId ? buildXmlHref({ id: activeDrgElementId }) : undefined),
+    [activeDrgElementId]
+  );
+
+  const isReadOnly = settings.isReadOnly;
 
   const boxedExpressionIndex = useMemo(() => {
-    if (node?.data.dmnObject === undefined) {
+    if (activeDrgElement === undefined) {
       return;
     }
 
-    if (
-      node.data.dmnObject?.__$$element === "businessKnowledgeModel" ||
-      node.data.dmnObject?.__$$element === "decision"
-    ) {
-      const expression = drgElementToBoxedExpression(node.data.dmnObject);
+    if (activeDrgElement.__$$element === "businessKnowledgeModel" || activeDrgElement.__$$element === "decision") {
+      const expression = drgElementToBoxedExpression(activeDrgElement);
       return expression ? generateBoxedExpressionIndex(expression, new Map(), []) : undefined;
     }
     return;
-  }, [node?.data.dmnObject]);
+  }, [activeDrgElement]);
 
   const boxedExpressionPropertiesPanelComponent = useMemo(() => {
     const selectedObjectInfos = boxedExpressionIndex?.get(selectedObjectId ?? "");
@@ -106,7 +101,7 @@ export function BoxedExpressionPropertiesPanel() {
 
   return (
     <>
-      {node && (
+      {activeDrgElement && nodeId && (
         <DrawerPanelContent
           data-testid={"kie-tools--dmn-editor--bee-properties-panel-container"}
           isResizable={true}
@@ -122,7 +117,7 @@ export function BoxedExpressionPropertiesPanel() {
           }}
         >
           <DrawerHead>
-            {shouldDisplayDecisionOrBkmProps && <SingleNodeProperties nodeId={node.id} />}
+            {shouldDisplayDecisionOrBkmProps && <SingleNodeProperties nodeId={nodeId} />}
             <DrawerActions>
               <DrawerCloseButton
                 onClick={() => {

@@ -404,7 +404,7 @@ export function DecisionTableExpression({
 
     const annotationColumns: ReactTable.Column<ROWTYPE>[] = (decisionTableExpression.annotation ?? []).map(
       (annotation, annotationIndex) => {
-        const annotationId = generateUuid();
+        const annotationId = `${decisionTableExpression["@_id"]}-annotation-${annotationIndex}`;
         return {
           accessor: annotationId,
           id: annotationId,

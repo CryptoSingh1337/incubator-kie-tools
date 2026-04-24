@@ -76,6 +76,7 @@ export interface BeeTableContextMenuHandlerProps {
     insertDirection: InsertRowColumnsDirection;
   }) => void;
   onColumnDeleted?: (args: { columnIndex: number; groupType: string | undefined }) => void;
+  onPaste?: (clipboardMatrix: string[][], selection: BeeTableSelection) => boolean;
   isReadOnly: boolean;
 }
 
@@ -96,6 +97,7 @@ export function BeeTableContextMenuHandler({
   onRowReset,
   onColumnAdded,
   onColumnDeleted,
+  onPaste,
   isReadOnly,
 }: BeeTableContextMenuHandlerProps) {
   const { i18n } = useBoxedExpressionEditorI18n();
@@ -429,7 +431,7 @@ export function BeeTableContextMenuHandler({
           );
           break;
         case BeeTableOperation.SelectionPaste:
-          paste();
+          paste({ onPaste });
           console.debug(`Pasting into: [${selectionStart?.rowIndex}, ${selectionStart?.columnIndex}]`);
           break;
         case BeeTableOperation.SelectionReset:
@@ -460,6 +462,7 @@ export function BeeTableContextMenuHandler({
       cut,
       paste,
       erase,
+      onPaste,
       direction,
       insertMultipleRowColumnsValue,
     ]

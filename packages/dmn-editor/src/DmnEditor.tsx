@@ -402,7 +402,10 @@ export const DmnEditorInternal = ({
   }, [dmn.model.definitions.import?.length, dmn.model.definitions.itemDefinition?.length, i18n.dmnEditor]);
 
   const diagramPropertiesPanel = useMemo(() => <DiagramPropertiesPanel />, []);
-  const beePropertiesPanel = useMemo(() => <BoxedExpressionPropertiesPanel />, []);
+  const beePropertiesPanel = useMemo(
+    () => (isBeePropertiesPanelOpen ? <BoxedExpressionPropertiesPanel /> : undefined),
+    [isBeePropertiesPanelOpen]
+  );
 
   useEffect(() => {
     // This is the actual scrollableParentRef for BEE.

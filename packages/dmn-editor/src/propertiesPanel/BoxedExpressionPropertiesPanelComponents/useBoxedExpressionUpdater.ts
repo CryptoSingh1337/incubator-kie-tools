@@ -21,50 +21,49 @@ import { useCallback, useMemo } from "react";
 import { ExpressionPath, getDmnObjectByPath } from "../../boxedExpressions/boxedExpressionIndex";
 import { DMN_LATEST__tBusinessKnowledgeModel, DMN_LATEST__tDecision } from "@kie-tools/dmn-marshaller";
 import { Normalized } from "@kie-tools/dmn-marshaller/dist/normalization/normalize";
-import { buildXmlHref } from "@kie-tools/dmn-marshaller/dist/xml/xmlHrefs";
 import { useDmnEditorStore, useDmnEditorStoreApi } from "../../store/StoreContext";
 import { AllExpressionsWithoutTypes } from "../../dataTypes/DataTypeSpec";
-import { useExternalModels } from "../../includedModels/DmnEditorDependenciesContext";
 
 export function useBoxedExpressionUpdater<T extends AllExpressionsWithoutTypes>(
   expressionPath: ExpressionPath[] | undefined
 ) {
   const dmnEditorStoreApi = useDmnEditorStoreApi();
   const activeDrgElementId = useDmnEditorStore((s) => s.boxedExpressionEditor.activeDrgElementId);
-  const { externalModelsByNamespace } = useExternalModels();
 
-  const node = useMemo(() => {
-    const nodesById = dmnEditorStoreApi
-      .getState()
-      .computed(dmnEditorStoreApi.getState())
-      .getDiagramData(externalModelsByNamespace).nodesById;
-    return activeDrgElementId ? nodesById.get(buildXmlHref({ id: activeDrgElementId })) : undefined;
-  }, [activeDrgElementId, dmnEditorStoreApi, externalModelsByNamespace]);
+  const activeDrgElementIndex = useMemo(() => {
+    if (!activeDrgElementId) {
+      return -1;
+    }
+
+    return (dmnEditorStoreApi.getState().dmn.model.definitions.drgElement ?? []).findIndex(
+      (drgElement) => drgElement["@_id"] === activeDrgElementId
+    );
+  }, [activeDrgElementId, dmnEditorStoreApi]);
 
   return useCallback(
     (consumer: (dmnObject: T) => void) => {
       dmnEditorStoreApi.setState((state) => {
-        if (state.dmn.model.definitions.drgElement?.[node?.data.index ?? 0]?.__$$element === "businessKnowledgeModel") {
+        if (state.dmn.model.definitions.drgElement?.[activeDrgElementIndex]?.__$$element === "businessKnowledgeModel") {
           const dmnObject = getDmnObjectByPath(
             expressionPath ?? [],
             (
               state.dmn.model.definitions.drgElement?.[
-                node?.data.index ?? 0
+                activeDrgElementIndex
               ] as Normalized<DMN_LATEST__tBusinessKnowledgeModel>
             )?.encapsulatedLogic
           );
           dmnObject && consumer(dmnObject as T);
         }
-        if (state.dmn.model.definitions.drgElement?.[node?.data.index ?? 0]?.__$$element === "decision") {
+        if (state.dmn.model.definitions.drgElement?.[activeDrgElementIndex]?.__$$element === "decision") {
           const dmnObject = getDmnObjectByPath(
             expressionPath ?? [],
-            (state.dmn.model.definitions.drgElement?.[node?.data.index ?? 0] as Normalized<DMN_LATEST__tDecision>)
+            (state.dmn.model.definitions.drgElement?.[activeDrgElementIndex] as Normalized<DMN_LATEST__tDecision>)
               ?.expression
           );
           dmnObject && consumer(dmnObject as T);
         }
       });
     },
-    [dmnEditorStoreApi, expressionPath, node?.data.index]
+    [activeDrgElementIndex, dmnEditorStoreApi, expressionPath]
   );
 }

@@ -67,7 +67,9 @@ export interface BeeTableSelectionDispatchContextType {
   erase(): void;
   copy(): void;
   cut(): void;
-  paste(): void;
+  paste(args?: {
+    onPaste?: (clipboardMatrix: string[][], selection: BeeTableSelection) => boolean;
+  }): void;
   adaptSelection(args: {
     atRowIndex: number;
     rowCountDelta: number;
@@ -286,9 +288,7 @@ export function BeeTableSelectionContextProvider({ children }: React.PropsWithCh
       return;
     }
 
-    const clipboardMatrix = clipboardValue
-      .split(CLIPBOARD_TO_TEXT_ROW_SEPARATOR)
-      .map((r) => r.split(CLIPBOARD_COLUMN_SEPARATOR));
+    const clipboardMatrix = clipboardValueToMatrix(clipboardValue);
 
     const { startRow, endRow, startColumn, endColumn } = getSelectionIterationBoundaries(selectionRef.current);
 
@@ -652,8 +652,38 @@ export function BeeTableSelectionContextProvider({ children }: React.PropsWithCh
 
         navigator.clipboard.writeText(clipboardValue);
       },
-      paste: () => {
+      paste: (args) => {
         navigator.clipboard.readText().then((clipboardValue) => {
+          if (!selectionRef.current?.selectionStart || !selectionRef.current?.selectionEnd) {
+            return;
+          }
+
+          const clipboardMatrix = clipboardValueToMatrix(clipboardValue);
+          if (args?.onPaste?.(clipboardMatrix, selectionRef.current)) {
+            const { startRow, endRow, startColumn, endColumn } = getSelectionIterationBoundaries(selectionRef.current);
+            const pasteEndRow = Math.max(endRow, startRow + clipboardMatrix.length - 1);
+            const pasteEndColumn = Math.max(endColumn, startColumn + clipboardMatrix[0].length - 1);
+
+            _setSelection({
+              active: {
+                rowIndex: startRow,
+                columnIndex: startColumn,
+                isEditing: false,
+              },
+              selectionStart: {
+                rowIndex: startRow,
+                columnIndex: startColumn,
+                isEditing: false,
+              },
+              selectionEnd: {
+                rowIndex: pasteEndRow,
+                columnIndex: pasteEndColumn,
+                isEditing: false,
+              },
+            });
+            return;
+          }
+
           setPasteData(clipboardValue);
         });
       },
@@ -952,7 +982,7 @@ export function useBeeTableSelectableCellRef(
   return status;
 }
 
-function getSelectionIterationBoundaries(selection: BeeTableSelection) {
+export function getSelectionIterationBoundaries(selection: BeeTableSelection) {
   // Let's always go smaller to bigger, no matter the direction of the selection.
   return {
     startColumn: Math.min(selection.selectionStart?.columnIndex ?? 0, selection.selectionEnd?.columnIndex ?? 0),
@@ -988,6 +1018,10 @@ function isCellSelected(row: number, column: number, current: BeeTableSelection)
 
 function isSelectionExpanded(selection: BeeTableSelection) {
   return !coincides(selection.active, selection.selectionEnd) || !coincides(selection.active, selection.selectionStart);
+}
+
+function clipboardValueToMatrix(clipboardValue: string) {
+  return clipboardValue.split(CLIPBOARD_TO_TEXT_ROW_SEPARATOR).map((r) => r.split(CLIPBOARD_COLUMN_SEPARATOR));
 }
 
 export function useBeeTableSelectableCell(
